@@ -131,7 +131,7 @@ docs/     architecture and design decisions
 npm test
 ```
 
-30 tests run against a real (embedded) Postgres and real HTTP receivers: delivery and signing, retries and backoff, giving up after 8 attempts, `410 Gone`, timeouts, refused connections, two workers never claiming the same row, recovery after a worker dies mid-delivery, replay, idempotency, access control between users, CSRF protection, endpoint URL checks, and the verify library accepting exactly what the worker sends.
+31 tests run against a real (embedded) Postgres and real HTTP receivers: delivery and signing, retries and backoff, giving up after 8 attempts, `410 Gone`, timeouts, refused connections, two workers never claiming the same row, recovery after a worker dies mid-delivery, replay, idempotency, partial endpoint updates, access control between users, CSRF protection, endpoint URL checks, and the verify library accepting exactly what the worker sends.
 
 ## Roadmap
 
