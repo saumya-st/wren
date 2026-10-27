@@ -14,8 +14,10 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 
 /** Attempts per hour over the last day: succeeded in teal, failed in red, stacked. */
 function HourlyChart({ hourly }: { hourly: Stats['hourly'] }) {
+  // The server groups by UTC hour, so the buckets here must be UTC hours too;
+  // local hours never line up in time zones like India's (UTC+5:30).
   const now = new Date()
-  now.setMinutes(0, 0, 0)
+  now.setUTCMinutes(0, 0, 0)
   const hours = Array.from({ length: 24 }, (_, i) => new Date(now.getTime() - (23 - i) * 3600_000))
   const byHour = new Map(hourly.map((h) => [new Date(h.hour).getTime(), h]))
   const max = Math.max(1, ...hourly.map((h) => h.ok + h.failed))
@@ -27,7 +29,7 @@ function HourlyChart({ hourly }: { hourly: Stats['hourly'] }) {
           const ok = row?.ok ?? 0
           const failed = row?.failed ?? 0
           return (
-            <div key={h.getTime()} className="flex h-full flex-1 flex-col justify-end" title={`${h.getHours()}:00 · ${ok} ok, ${failed} failed`}>
+            <div key={h.getTime()} className="flex h-full flex-1 flex-col justify-end" title={`${h.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${ok} ok, ${failed} failed`}>
               <div className="rounded-t-sm bg-red-400 dark:bg-red-500" style={{ height: `${(failed / max) * 100}%` }} />
               <div className={`bg-teal-600 ${failed ? '' : 'rounded-t-sm'}`} style={{ height: `${(ok / max) * 100}%`, minHeight: ok ? 2 : 0 }} />
             </div>
