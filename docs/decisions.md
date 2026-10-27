@@ -6,7 +6,7 @@ Deliveries are rows, and workers claim them with `FOR UPDATE SKIP LOCKED`. The a
 
 ## 2. At-least-once, not exactly-once
 
-Exactly-once delivery over HTTP is impossible: if the receiver processes a request and the connection drops before the response arrives, the sender cannot know it succeeded. Homing retries in that case, so a receiver may see an event twice. Every request carries the same `webhook-id` on every retry, so receivers can deduplicate. The load tests count duplicates and saw none, because duplicates need a lost response, which the test receiver never produces.
+Exactly-once delivery over HTTP is impossible: if the receiver processes a request and the connection drops before the response arrives, the sender cannot know it succeeded. Wren retries in that case, so a receiver may see an event twice. Every request carries the same `webhook-id` on every retry, so receivers can deduplicate. The load tests count duplicates and saw none, because duplicates need a lost response, which the test receiver never produces.
 
 ## 3. Leases instead of locks held during the request
 
@@ -14,11 +14,11 @@ A worker marks a delivery `delivering` with a lease time and commits immediately
 
 ## 4. Standard Webhooks signatures
 
-Requests are signed exactly as the open [Standard Webhooks](https://www.standardwebhooks.com/) specification describes, so receivers can use any compatible library, not only `homing-verify`. The signed content includes the timestamp, and receivers reject old timestamps, which stops captured requests from being replayed.
+Requests are signed exactly as the open [Standard Webhooks](https://www.standardwebhooks.com/) specification describes, so receivers can use any compatible library, not only `wren-verify`. The signed content includes the timestamp, and receivers reject old timestamps, which stops captured requests from being replayed.
 
 ## 5. Store hashes of secrets that only need checking
 
-API keys and session tokens are only ever compared, so only their SHA-256 hashes are stored; a database leak does not leak working keys. Endpoint signing secrets are different: Homing needs the real value to sign requests, so it keeps them.
+API keys and session tokens are only ever compared, so only their SHA-256 hashes are stored; a database leak does not leak working keys. Endpoint signing secrets are different: Wren needs the real value to sign requests, so it keeps them.
 
 ## 6. Retries spread over a day, with jitter
 
@@ -46,4 +46,4 @@ Ingest rose to about 240 events per second on the embedded database, and the med
 
 ## 10. Block private endpoint URLs in production
 
-A webhook service makes HTTP requests to URLs its users choose, which makes it a classic target for server-side request forgery: pointing an endpoint at `http://169.254.169.254/` to read cloud credentials, or at internal services. Outside development, Homing rejects localhost, private ranges, link-local addresses and internal hostnames. It checks the URL as written; a public hostname that resolves to a private address would need a check at connection time, which is listed as future work.
+A webhook service makes HTTP requests to URLs its users choose, which makes it a classic target for server-side request forgery: pointing an endpoint at `http://169.254.169.254/` to read cloud credentials, or at internal services. Outside development, Wren rejects localhost, private ranges, link-local addresses and internal hostnames. It checks the URL as written; a public hostname that resolves to a private address would need a check at connection time, which is listed as future work.

@@ -1,6 +1,6 @@
 export class WebhookVerificationError extends Error {}
 
-export interface HomingEvent<T = unknown> {
+export interface WrenEvent<T = unknown> {
   type: string
   timestamp: string
   data: T
@@ -13,4 +13,4 @@ export function verifyWebhook<T = unknown>(
   headers: HeaderSource,
   rawBody: string | Buffer,
   options?: { toleranceSeconds?: number; now?: number },
-): HomingEvent<T>
+): WrenEvent<T>

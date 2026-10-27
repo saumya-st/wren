@@ -106,7 +106,7 @@ export async function deliver(db: Db, delivery: Delivery, options: WorkerOptions
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        'user-agent': 'Homing/0.1 (+https://github.com/saumya-st/homing)',
+        'user-agent': 'Wren/0.1 (+https://github.com/saumya-st/wren)',
         ...signatureHeaders(endpoint.secret, event.id, body),
       },
       body,

@@ -65,7 +65,7 @@ export function Overview({ appId }: { appId: string }) {
         {s && <HourlyChart hourly={s.hourly} />}
       </Card>
       <Card title="Try it">
-        <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-400">Send a <code className="font-mono">homing.test</code> event to every endpoint of this app.</p>
+        <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-400">Send a <code className="font-mono">wren.test</code> event to every endpoint of this app.</p>
         <Button onClick={() => test.mutate()} disabled={test.isPending}>
           Send test event
         </Button>

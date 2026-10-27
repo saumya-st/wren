@@ -22,7 +22,7 @@ export interface ApiOptions {
 
 type Env = { Variables: { userId: string; appId: string } }
 
-const COOKIE = 'homing_session'
+const COOKIE = 'wren_session'
 
 const credentials = z.object({ email: z.email().max(200), password: z.string().min(8).max(200) })
 const eventType = z.string().min(1).max(100).regex(/^[a-zA-Z0-9_.:-]+$/, 'Use letters, numbers, dots, dashes, underscores or colons')
@@ -224,7 +224,7 @@ export function createApi(db: Db, options: ApiOptions = {}) {
 
   // Events and deliveries
   api.post('/api/apps/:appId/test-event', async (c) => {
-    const result = await ingestEvent(db, c.get('appId'), { type: 'homing.test', payload: { message: 'Hello from Homing', sentAt: new Date().toISOString() } })
+    const result = await ingestEvent(db, c.get('appId'), { type: 'wren.test', payload: { message: 'Hello from Wren', sentAt: new Date().toISOString() } })
     options.onQueued?.()
     return c.json(result, 202)
   })
@@ -325,7 +325,7 @@ export function createApi(db: Db, options: ApiOptions = {}) {
   api.use('/api/v1/*', async (c, next) => {
     const key = c.req.header('authorization')?.replace(/^Bearer\s+/i, '')
     const appId = await appForApiKey(db, key)
-    if (!appId) throw new HTTPException(401, { message: 'Missing or invalid API key. Send Authorization: Bearer hk_live_...' })
+    if (!appId) throw new HTTPException(401, { message: 'Missing or invalid API key. Send Authorization: Bearer wk_live_...' })
     c.set('appId', appId)
     await next()
   })

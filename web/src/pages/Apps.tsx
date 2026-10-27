@@ -79,7 +79,7 @@ export function AppsPage() {
 
       <Card title="Sending your first event">
         <Code>{`curl -X POST ${window.location.origin}/api/v1/events \\
-  -H "Authorization: Bearer hk_live_..." \\
+  -H "Authorization: Bearer wk_live_..." \\
   -H "Content-Type: application/json" \\
   -H "Idempotency-Key: order-1042" \\
   -d '{"type": "payment.succeeded", "payload": {"orderId": 1042, "amount": 499}}'`}</Code>

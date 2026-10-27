@@ -38,7 +38,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Start Homing with fast retries
+      - name: Start Wren with fast retries
         run: RETRY_SCALE=0.001 npm start &
       - name: Wait for the server
         run: for i in $(seq 30); do curl -s localhost:3000/api/auth/me && exit 0; sleep 1; done; exit 1

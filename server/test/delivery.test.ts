@@ -188,7 +188,7 @@ describe('worker', () => {
   })
 })
 
-describe('homing-verify', () => {
+describe('wren-verify', () => {
   it('accepts exactly what the worker sends', async () => {
     const { verifyWebhook } = await import('../../verify/src/index.js')
     const r = await receiver()

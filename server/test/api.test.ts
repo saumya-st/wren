@@ -34,7 +34,7 @@ async function signUp(email = 'asha@example.com') {
 describe('accounts', () => {
   it('signs up, reads the session and logs in again', async () => {
     const cookie = await signUp()
-    expect(cookie).toMatch(/^homing_session=/)
+    expect(cookie).toMatch(/^wren_session=/)
     expect((await call('/api/auth/me', { cookie })).json).toMatchObject({ email: 'asha@example.com' })
     expect((await call('/api/auth/login', { body: { email: 'ASHA@example.com', password: 'wrong password!' } })).status).toBe(401)
     expect((await call('/api/auth/login', { body: { email: 'asha@example.com', password: 'correct horse battery' } })).status).toBe(200)
@@ -63,7 +63,7 @@ describe('sending and delivering an event end to end', () => {
     expect(created.status).toBe(201)
     const appId = created.json.app.id
     const key = created.json.apiKey.key
-    expect(key).toMatch(/^hk_live_/)
+    expect(key).toMatch(/^wk_live_/)
 
     const endpoint = await call(`/api/apps/${appId}/endpoints`, { cookie, body: { url: r.url, eventTypes: ['payment.*'] } })
     expect(endpoint.json.secret).toMatch(/^whsec_/)
@@ -114,7 +114,7 @@ describe('access control and validation', () => {
     const { json } = await call('/api/apps', { cookie, body: { name: 'A' } })
     const event = { type: 'x', payload: {} }
     expect((await call('/api/v1/events', { body: event })).status).toBe(401)
-    expect((await call('/api/v1/events', { key: 'hk_live_nope', body: event })).status).toBe(401)
+    expect((await call('/api/v1/events', { key: 'wk_live_nope', body: event })).status).toBe(401)
     expect((await call('/api/v1/events', { key: json.apiKey.key, body: event })).status).toBe(202)
     await call(`/api/apps/${json.app.id}/keys/${json.apiKey.id}`, { cookie, method: 'DELETE' })
     expect((await call('/api/v1/events', { key: json.apiKey.key, body: event })).status).toBe(401)
@@ -135,7 +135,7 @@ describe('access control and validation', () => {
     for (const url of ['http://localhost:4000/hook', 'http://169.254.169.254/latest', 'http://10.0.0.5/x', 'ftp://example.com/x']) {
       expect((await post(url)).status).toBe(400)
     }
-    expect((await post('https://hooks.example.com/homing')).status).toBe(201)
+    expect((await post('https://hooks.example.com/wren')).status).toBe(201)
   })
 
   it('validates event types', async () => {

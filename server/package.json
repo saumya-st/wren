@@ -1,5 +1,5 @@
 {
-  "name": "@homing/server",
+  "name": "@wren/server",
   "private": true,
   "type": "module",
   "scripts": {

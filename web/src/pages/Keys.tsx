@@ -25,7 +25,7 @@ export function Keys({ appId }: { appId: string }) {
       {fresh && (
         <div className="mb-4 rounded-md border border-teal-300 bg-teal-50 p-3 dark:border-teal-800 dark:bg-teal-950/40">
           <p className="mb-2 text-sm">
-            <strong>Copy this key now.</strong> Homing stores only a hash of it, so it cannot be shown again.
+            <strong>Copy this key now.</strong> Wren stores only a hash of it, so it cannot be shown again.
           </p>
           <div className="flex items-center gap-2">
             <code className="flex-1 truncate font-mono text-xs">{fresh}</code>

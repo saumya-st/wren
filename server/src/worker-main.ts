@@ -9,7 +9,7 @@ if (!process.env.DATABASE_URL) {
 
 const database = await openDatabase({ url: process.env.DATABASE_URL })
 const worker = startWorker(database.db, { retryScale: Number(process.env.RETRY_SCALE ?? 1) })
-console.log('Homing worker started')
+console.log('Wren worker started')
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, async () => {

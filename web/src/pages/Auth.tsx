@@ -19,7 +19,7 @@ export function AuthPage() {
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
           <Logo className="mx-auto mb-3 h-10 w-10" />
-          <h1 className="text-xl font-semibold">Homing</h1>
+          <h1 className="text-xl font-semibold">Wren</h1>
           <p className="mt-1 text-sm text-zinc-500">Webhooks that always find their way.</p>
         </div>
         <form

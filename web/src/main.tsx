@@ -82,7 +82,7 @@ function Shell() {
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
           <Link to="/" className="flex items-center gap-2 font-semibold">
             <Logo className="h-6 w-6" />
-            Homing
+            Wren
           </Link>
           <div className="flex items-center gap-3 text-sm">
             <span className="hidden text-zinc-500 sm:inline">{me.data.email}</span>

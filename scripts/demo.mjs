@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fill a running Homing server with a demo account and live traffic, so the
+// Fill a running Wren server with a demo account and live traffic, so the
 // dashboard has something to show. Start the server first (npm run dev), then:
 //
 //   npm run demo
@@ -7,10 +7,10 @@
 // Sign in to the dashboard with the demo account below.
 import { createServer } from 'node:http'
 
-export const DEMO_EMAIL = 'demo@homing.test'
-export const DEMO_PASSWORD = 'homing-demo-password'
+export const DEMO_EMAIL = 'demo@wren.test'
+export const DEMO_PASSWORD = 'wren-demo-password'
 
-const BASE = process.env.HOMING_URL ?? 'http://localhost:3000'
+const BASE = process.env.WREN_URL ?? 'http://localhost:3000'
 let cookie = ''
 
 async function call(path, { body, method, headers } = {}) {

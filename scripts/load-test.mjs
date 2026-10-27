@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Send many events through a running Homing server to a receiver that fails
+// Send many events through a running Wren server to a receiver that fails
 // at random, then report how many arrived, how fast, and whether any arrived twice.
 //
 //   RETRY_SCALE=0.001 npm start              # in one terminal: retries in milliseconds

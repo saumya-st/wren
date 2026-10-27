@@ -35,7 +35,7 @@ if (existsSync(web)) {
 }
 
 const server = serve({ fetch: app.fetch, port }, () => {
-  console.log(`Homing on http://localhost:${port} (${process.env.DATABASE_URL ? 'Postgres' : 'embedded PGlite'}, worker ${worker ? 'on' : 'off'})`)
+  console.log(`Wren on http://localhost:${port} (${process.env.DATABASE_URL ? 'Postgres' : 'embedded PGlite'}, worker ${worker ? 'on' : 'off'})`)
 })
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

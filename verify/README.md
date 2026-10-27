@@ -1,14 +1,14 @@
-# homing-verify
+# wren-verify
 
-Check that a webhook really came from [Homing](https://github.com/saumya-st/homing), in one call. No dependencies.
+Check that a webhook really came from [Wren](https://github.com/saumya-st/wren), in one call. No dependencies.
 
 ```js
-import { verifyWebhook } from 'homing-verify'
+import { verifyWebhook } from 'wren-verify'
 
 // Express: keep the raw body, because re-serialised JSON no longer matches the signature.
 app.post('/webhooks', express.raw({ type: 'application/json' }), (req, res) => {
   try {
-    const event = verifyWebhook(process.env.HOMING_SECRET, req.headers, req.body)
+    const event = verifyWebhook(process.env.WREN_SECRET, req.headers, req.body)
     // event.type, event.data; use req.headers['webhook-id'] to ignore duplicates
     res.sendStatus(204)
   } catch {

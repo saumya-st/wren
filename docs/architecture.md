@@ -1,6 +1,6 @@
 # Architecture
 
-Homing delivers webhooks. An application sends it an event once; Homing delivers that event to every subscribed endpoint, signs each request, retries failures on a schedule, and keeps a record of every attempt.
+Wren delivers webhooks. An application sends it an event once; Wren delivers that event to every subscribed endpoint, signs each request, retries failures on a schedule, and keeps a record of every attempt.
 
 ```
  your app ──POST /api/v1/events──► API ──one transaction──► events + deliveries (Postgres)

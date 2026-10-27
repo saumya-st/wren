@@ -1,8 +1,8 @@
-# Homing
+# Wren
 
 **Webhooks that always find their way.**
 
-Homing is a webhook delivery service. Your app sends it an event once; Homing delivers it to every subscribed endpoint, signs each request, retries failures for about a day with backoff, and keeps a log of every attempt that you can inspect and replay.
+Wren is a webhook delivery service. Your app sends it an event once; Wren delivers it to every subscribed endpoint, signs each request, retries failures for about a day with backoff, and keeps a log of every attempt that you can inspect and replay.
 
 It is the piece that payment providers, Git hosts and SaaS products build so their customers reliably receive "payment succeeded" or "order shipped" notifications, even when a customer's server is down.
 
@@ -30,7 +30,7 @@ CI runs the same load test against a real Postgres server on every push.
 
 - **One API call to send.** `POST /api/v1/events` with an API key. An `Idempotency-Key` header makes retries from your side safe: the same key returns the original event.
 - **Fan-out with filters.** Each endpoint subscribes to exact types (`refund.created`), prefixes (`payment.*`) or everything.
-- **Signed requests.** HMAC-SHA256 in the [Standard Webhooks](https://www.standardwebhooks.com/) format, with timestamps that stop replays. Receivers verify with one call to [`homing-verify`](verify/).
+- **Signed requests.** HMAC-SHA256 in the [Standard Webhooks](https://www.standardwebhooks.com/) format, with timestamps that stop replays. Receivers verify with one call to [`wren-verify`](verify/).
 - **Retries that respect the receiver.** 8 attempts over about 28 hours (immediately, 5 s, 5 min, 30 min, 2 h, 5 h, 10 h, 10 h) with jitter, a 10-second timeout per request, and `410 Gone` disabling an endpoint at once.
 - **A delivery log.** Every attempt's status code, duration and response body, plus one-click replay.
 - **A dashboard.** Success rate, p50/p95 latency, attempts per hour, endpoints with secret rotation, and API keys that are shown once and stored hashed.
@@ -58,8 +58,8 @@ CI runs the same load test against a real Postgres server on every push.
 Needs Node.js 22.18 or newer. Nothing else: development uses an embedded Postgres (PGlite) stored in `.data/`.
 
 ```bash
-git clone https://github.com/saumya-st/homing.git
-cd homing
+git clone https://github.com/saumya-st/wren.git
+cd wren
 npm install
 npm run dev          # API on :3000, dashboard on http://localhost:5173
 npm run demo         # optional: a demo account with live traffic (see scripts/demo.mjs)
@@ -69,7 +69,7 @@ Send an event (create an app in the dashboard to get a key):
 
 ```bash
 curl -X POST http://localhost:3000/api/v1/events \
-  -H "Authorization: Bearer hk_live_..." \
+  -H "Authorization: Bearer wk_live_..." \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: order-1042" \
   -d '{"type": "payment.succeeded", "payload": {"orderId": 1042, "amount": 499}}'
@@ -78,10 +78,10 @@ curl -X POST http://localhost:3000/api/v1/events \
 Receive it:
 
 ```js
-import { verifyWebhook } from 'homing-verify'
+import { verifyWebhook } from 'wren-verify'
 
 app.post('/webhooks', express.raw({ type: 'application/json' }), (req, res) => {
-  const event = verifyWebhook(process.env.HOMING_SECRET, req.headers, req.body) // throws if forged or stale
+  const event = verifyWebhook(process.env.WREN_SECRET, req.headers, req.body) // throws if forged or stale
   res.sendStatus(204)
 })
 ```

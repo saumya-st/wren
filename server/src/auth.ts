@@ -49,7 +49,7 @@ export async function deleteSession(db: Db, token: string): Promise<void> {
 
 /** Create an API key for an app; the full key is returned once and only its hash is kept. */
 export async function createApiKey(db: Db, appId: string): Promise<{ id: string; key: string; prefix: string }> {
-  const key = `hk_live_${randomToken(24)}`
+  const key = `wk_live_${randomToken(24)}`
   const prefix = key.slice(0, 12)
   const id = newId('key')
   await db.insert(apiKeys).values({ id, appId, prefix, hash: sha256(key) })

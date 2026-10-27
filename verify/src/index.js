@@ -16,7 +16,7 @@ function keyOf(secret) {
 }
 
 /**
- * Check that a webhook came from Homing and is fresh, then return its parsed body.
+ * Check that a webhook came from Wren and is fresh, then return its parsed body.
  *
  * Pass the raw request body exactly as received (a string or Buffer): parsing
  * and re-serialising JSON changes the bytes and breaks the signature.
