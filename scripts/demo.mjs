@@ -70,5 +70,9 @@ setInterval(async () => {
   n++
   const type = TYPES[Math.floor(Math.random() * TYPES.length)]
   const payload = { id: `ord_${1000 + n}`, amount: Math.round(Math.random() * 5000) + 99, currency: 'INR' }
-  await call('/api/v1/events', { body: { type, payload }, headers: { authorization: `Bearer ${key}`, 'idempotency-key': `demo-${Date.now()}-${n}` } })
+  try {
+    await call('/api/v1/events', { body: { type, payload }, headers: { authorization: `Bearer ${key}`, 'idempotency-key': `demo-${Date.now()}-${n}` } })
+  } catch {
+    // The server is restarting (npm run dev reloads on every save); try again on the next tick.
+  }
 }, 1500)
