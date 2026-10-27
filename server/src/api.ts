@@ -33,7 +33,13 @@ const endpointInput = z.object({
   description: z.string().max(200).default(''),
   eventTypes: z.array(typeFilter).max(50).default([]),
 })
-const endpointPatch = endpointInput.partial().extend({ disabled: z.boolean().optional() })
+// No defaults here: a field left out of an update must stay as it is, not reset to its default.
+const endpointPatch = z.object({
+  url: z.string().max(2000).optional(),
+  description: z.string().max(200).optional(),
+  eventTypes: z.array(typeFilter).max(50).optional(),
+  disabled: z.boolean().optional(),
+})
 
 async function body<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> {
   if (!(c.req.header('content-type') ?? '').includes('application/json')) {

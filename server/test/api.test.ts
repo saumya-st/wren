@@ -138,6 +138,15 @@ describe('access control and validation', () => {
     expect((await post('https://hooks.example.com/wren')).status).toBe(201)
   })
 
+  it('changes only the fields an endpoint update sends', async () => {
+    const cookie = await signUp()
+    const { json } = await call('/api/apps', { cookie, body: { name: 'A' } })
+    const base = `/api/apps/${json.app.id}/endpoints`
+    const created = await call(base, { cookie, body: { url: 'http://a.test/one', description: 'Billing', eventTypes: ['payment.*'] } })
+    const updated = await call(`${base}/${created.json.id}`, { cookie, method: 'PATCH', body: { url: 'http://a.test/two' } })
+    expect(updated.json).toMatchObject({ url: 'http://a.test/two', description: 'Billing', eventTypes: ['payment.*'] })
+  })
+
   it('validates event types', async () => {
     const cookie = await signUp()
     const { json } = await call('/api/apps', { cookie, body: { name: 'A' } })
