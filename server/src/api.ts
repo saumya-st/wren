@@ -3,7 +3,7 @@ import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
-import { appForApiKey, createApiKey, createSession, deleteSession, hashPassword, userForSession, verifyPassword } from './auth.ts'
+import { appForApiKey, createApiKey, createSession, deleteSession, forgetApiKeys, hashPassword, userForSession, verifyPassword } from './auth.ts'
 import type { Db } from './db/index.ts'
 import { apiKeys, apps, attempts, deliveries, endpoints, events, users } from './db/schema.ts'
 import { newId } from './ids.ts'
@@ -16,6 +16,8 @@ export interface ApiOptions {
   allowPrivateEndpoints?: boolean
   /** Send the session cookie only over HTTPS. */
   secureCookies?: boolean
+  /** Called after new deliveries are queued, so an in-process worker can start at once. */
+  onQueued?: () => void
 }
 
 type Env = { Variables: { userId: string; appId: string } }
@@ -159,6 +161,7 @@ export function createApi(db: Db, options: ApiOptions = {}) {
       .update(apiKeys)
       .set({ revokedAt: new Date() })
       .where(and(eq(apiKeys.id, c.req.param('keyId')), eq(apiKeys.appId, c.get('appId'))))
+    forgetApiKeys()
     return c.json({ ok: true })
   })
 
@@ -222,6 +225,7 @@ export function createApi(db: Db, options: ApiOptions = {}) {
   // Events and deliveries
   api.post('/api/apps/:appId/test-event', async (c) => {
     const result = await ingestEvent(db, c.get('appId'), { type: 'homing.test', payload: { message: 'Hello from Homing', sentAt: new Date().toISOString() } })
+    options.onQueued?.()
     return c.json(result, 202)
   })
 
@@ -271,7 +275,9 @@ export function createApi(db: Db, options: ApiOptions = {}) {
       .innerJoin(events, eq(events.id, deliveries.eventId))
       .where(and(eq(deliveries.id, c.req.param('deliveryId')), eq(events.appId, c.get('appId'))))
     if (!original) throw new HTTPException(404, { message: 'Delivery not found' })
-    return c.json({ id: await replayDelivery(db, original.eventId, original.endpointId) }, 202)
+    const id = await replayDelivery(db, original.eventId, original.endpointId)
+    options.onQueued?.()
+    return c.json({ id }, 202)
   })
 
   api.get('/api/apps/:appId/stats', async (c) => {
@@ -328,6 +334,7 @@ export function createApi(db: Db, options: ApiOptions = {}) {
     const input = await body(c, newEvent)
     const idempotencyKey = input.idempotencyKey ?? c.req.header('idempotency-key')
     const result = await ingestEvent(db, c.get('appId'), { ...input, idempotencyKey })
+    if (result.deliveries > 0 && !result.duplicate) options.onQueued?.()
     return c.json({ id: result.event.id, type: result.event.type, deliveries: result.deliveries, duplicate: result.duplicate }, result.duplicate ? 200 : 202)
   })
 
