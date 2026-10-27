@@ -122,7 +122,7 @@ describe('worker', () => {
     await r.close()
 
     const [after] = await database.db.select().from(endpoints).where(eq(endpoints.id, endpoint.id))
-    expect(after).toMatchObject({ disabled: true, disabledReason: 'Endpoint returned 410 Gone' })
+    expect(after).toMatchObject({ disabled: true, disabledReason: 'Disabled after it returned 410 Gone' })
     expect((await database.db.select().from(deliveries))[0].status).toBe('failed')
   })
 

@@ -54,10 +54,11 @@ export function Endpoints({ appId }: { appId: string }) {
               <li key={e.id} className="space-y-2 py-4 first:pt-0 last:pb-0">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
+                    {e.description && <p className="text-sm font-medium">{e.description}</p>}
                     <p className={`truncate font-mono text-sm ${e.disabled ? 'text-zinc-400 line-through' : ''}`}>{e.url}</p>
                     <p className="mt-1 text-xs text-zinc-500">
                       {e.eventTypes.length ? `Receives ${e.eventTypes.join(', ')}` : 'Receives every event'}
-                      {e.disabled && ` · disabled${e.disabledReason ? `: ${e.disabledReason}` : ''}`}
+                      {e.disabled && ` · ${e.disabledReason ?? 'Disabled'}`}
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-1">

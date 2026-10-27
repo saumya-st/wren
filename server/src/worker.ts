@@ -89,7 +89,7 @@ export async function deliver(db: Db, delivery: Delivery, options: WorkerOptions
   }
 
   if (!row || row.endpoint.disabled) {
-    await finish('failed', row ? `Endpoint disabled: ${row.endpoint.disabledReason ?? 'by its owner'}` : 'Event or endpoint deleted', delivery.attemptCount)
+    await finish('failed', row ? (row.endpoint.disabledReason ?? 'Endpoint disabled') : 'Event or endpoint deleted', delivery.attemptCount)
     return 'failed'
   }
 
@@ -138,7 +138,7 @@ export async function deliver(db: Db, delivery: Delivery, options: WorkerOptions
   const reason = error ?? `HTTP ${status}`
   if (status === 410) {
     // The receiver says this endpoint is gone for good: stop sending to it.
-    await db.update(endpoints).set({ disabled: true, disabledReason: 'Endpoint returned 410 Gone' }).where(eq(endpoints.id, endpoint.id))
+    await db.update(endpoints).set({ disabled: true, disabledReason: 'Disabled after it returned 410 Gone' }).where(eq(endpoints.id, endpoint.id))
     await finish('failed', reason, attemptNo)
     return 'failed'
   }
