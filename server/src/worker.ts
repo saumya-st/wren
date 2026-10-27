@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { Db } from './db/index.ts'
-import { attempts, deliveries, endpoints, events, type Delivery } from './db/schema.ts'
+import { attempts, deliveries, endpoints, events, type Delivery, type Endpoint, type Event } from './db/schema.ts'
 import { newId } from './ids.ts'
 import { MAX_ATTEMPTS, nextAttemptDelay } from './retry.ts'
 import { signatureHeaders } from './signing.ts'
@@ -54,15 +54,32 @@ async function readSome(response: Response): Promise<string> {
   return text.length > MAX_BODY ? `${text.slice(0, MAX_BODY)}…` : text
 }
 
+type Target = { event: Event; endpoint: Endpoint }
+
+/** Load the event and endpoint of every delivery in a batch with two queries, not two per delivery. */
+async function loadTargets(db: Db, batch: Delivery[]): Promise<Map<string, Target>> {
+  const eventIds = [...new Set(batch.map((d) => d.eventId))]
+  const endpointIds = [...new Set(batch.map((d) => d.endpointId))]
+  const [eventRows, endpointRows] = await Promise.all([
+    db.select().from(events).where(inArray(events.id, eventIds)),
+    db.select().from(endpoints).where(inArray(endpoints.id, endpointIds)),
+  ])
+  const eventById = new Map(eventRows.map((e) => [e.id, e]))
+  const endpointById = new Map(endpointRows.map((e) => [e.id, e]))
+  const targets = new Map<string, Target>()
+  for (const d of batch) {
+    const event = eventById.get(d.eventId)
+    const endpoint = endpointById.get(d.endpointId)
+    if (event && endpoint) targets.set(d.id, { event, endpoint })
+  }
+  return targets
+}
+
 /** Make one HTTP attempt for a claimed delivery and record what happened. */
-export async function deliver(db: Db, delivery: Delivery, options: WorkerOptions = {}): Promise<Outcome> {
+export async function deliver(db: Db, delivery: Delivery, options: WorkerOptions = {}, preloaded?: Target): Promise<Outcome> {
   const opts = { ...DEFAULTS, ...options }
   const doFetch = options.fetch ?? fetch
-  const [row] = await db
-    .select({ event: events, endpoint: endpoints })
-    .from(events)
-    .innerJoin(endpoints, eq(endpoints.id, delivery.endpointId))
-    .where(eq(events.id, delivery.eventId))
+  const row = preloaded ?? (await loadTargets(db, [delivery])).get(delivery.id)
 
   const finish = async (status: 'succeeded' | 'failed', lastError: string | null, attemptCount: number) => {
     await db
@@ -151,11 +168,15 @@ async function pool<T>(items: T[], limit: number, fn: (item: T) => Promise<unkno
 export async function runOnce(db: Db, options: WorkerOptions = {}): Promise<number> {
   const opts = { ...DEFAULTS, ...options }
   const batch = await claimDue(db, opts.batchSize, opts.leaseMs)
-  await pool(batch, opts.concurrency, (d) => deliver(db, d, options))
+  if (batch.length === 0) return 0
+  const targets = await loadTargets(db, batch)
+  await pool(batch, opts.concurrency, (d) => deliver(db, d, options, targets.get(d.id)))
   return batch.length
 }
 
 export interface RunningWorker {
+  /** Skip the rest of an idle wait, e.g. because new deliveries were just queued. */
+  wake(): void
   stop(): Promise<void>
 }
 
@@ -181,6 +202,9 @@ export function startWorker(db: Db, options: WorkerOptions = {}, log: (msg: stri
     }
   })()
   return {
+    wake() {
+      wake?.()
+    },
     async stop() {
       stopped = true
       wake?.()
