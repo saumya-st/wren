@@ -56,13 +56,30 @@ export async function createApiKey(db: Db, appId: string): Promise<{ id: string;
   return { id, key, prefix }
 }
 
-/** The app an API key belongs to, or null if the key is unknown or revoked. */
+const KEY_CACHE_MS = 30_000
+const keyCache = new Map<string, { appId: string | null; until: number }>()
+
+/**
+ * The app an API key belongs to, or null if the key is unknown or revoked.
+ * Lookups are cached for 30 seconds so a busy sender does not cost a database
+ * write per request; revoking a key therefore takes up to 30 seconds to bite.
+ */
 export async function appForApiKey(db: Db, key: string | undefined): Promise<string | null> {
   if (!key) return null
+  const hash = sha256(key)
+  const cached = keyCache.get(hash)
+  if (cached && cached.until > Date.now()) return cached.appId
   const [row] = await db
     .update(apiKeys)
     .set({ lastUsedAt: new Date() })
-    .where(and(eq(apiKeys.hash, sha256(key)), isNull(apiKeys.revokedAt)))
+    .where(and(eq(apiKeys.hash, hash), isNull(apiKeys.revokedAt)))
     .returning({ appId: apiKeys.appId })
-  return row?.appId ?? null
+  const appId = row?.appId ?? null
+  keyCache.set(hash, { appId, until: Date.now() + KEY_CACHE_MS })
+  return appId
+}
+
+/** Forget cached lookups, e.g. right after a key is revoked on this server. */
+export function forgetApiKeys(): void {
+  keyCache.clear()
 }
