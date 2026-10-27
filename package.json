@@ -17,7 +17,9 @@
     "build": "npm run build -w web",
     "start": "npm run start -w server",
     "test": "npm test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "demo": "node scripts/demo.mjs",
+    "load-test": "node scripts/load-test.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.0.6"
