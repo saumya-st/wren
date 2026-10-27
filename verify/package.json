@@ -1,0 +1,13 @@
+{
+  "name": "homing-verify",
+  "version": "0.1.0",
+  "description": "Verify Homing (Standard Webhooks) signatures in one call.",
+  "license": "MIT",
+  "type": "module",
+  "exports": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "files": ["src"],
+  "scripts": {
+    "test": "node --test"
+  }
+}

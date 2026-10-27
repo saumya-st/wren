@@ -1,0 +1,25 @@
+{
+  "name": "homing",
+  "private": true,
+  "description": "Webhooks that always find their way: signed delivery, retries with backoff, and a full delivery log.",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "server",
+    "web",
+    "verify"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n server,web -c blue,magenta \"npm run dev -w server\" \"npm run dev -w web\"",
+    "build": "npm run build -w web",
+    "start": "npm run start -w server",
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.6"
+  }
+}
