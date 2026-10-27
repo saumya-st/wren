@@ -187,3 +187,17 @@ describe('worker', () => {
     expect((await statusOf(replay)).status).toBe('succeeded')
   })
 })
+
+describe('homing-verify', () => {
+  it('accepts exactly what the worker sends', async () => {
+    const { verifyWebhook } = await import('../../verify/src/index.js')
+    const r = await receiver()
+    const endpoint = await addEndpoint(database, appId, r.url)
+    await ingestEvent(database.db, appId, { type: 'order.shipped', payload: { order: 42 } })
+    await runOnce(database.db, FAST)
+    await r.close()
+    const [req] = r.received
+    const headers = req.headers as Record<string, string>
+    expect(verifyWebhook(endpoint.secret, headers, req.body)).toMatchObject({ type: 'order.shipped', data: { order: 42 } })
+  })
+})
