@@ -1,5 +1,7 @@
 # Wren
 
+[![CI](https://github.com/saumya-st/wren/actions/workflows/ci.yml/badge.svg)](https://github.com/saumya-st/wren/actions/workflows/ci.yml) ![license: MIT](https://img.shields.io/badge/license-MIT-blue)
+
 **Webhooks that always find their way.**
 
 Wren is a webhook delivery service. Your app sends it an event once; Wren delivers it to every subscribed endpoint, signs each request, retries failures for about a day with backoff, and keeps a log of every attempt that you can inspect and replay.
@@ -15,7 +17,9 @@ A chaos test sends events through the real API to a receiver that fails requests
 | 20% of requests | 2,000 | **2,000 (100%)** | 0 | 0 | 1.7 s / 3.9 s |
 | 50% of requests | 1,000 | **991 (99.1%)** | 0 | 0 | 3.0 s / 15.9 s |
 
-In the 50% run, the 9 undelivered events each received all 8 attempts and got a `503` every time, which is what happens when a coin lands tails 8 times in a row (expected about 4 in 1,000). They sit in the dashboard as failed, ready to replay. Ingest ran at about 240 events per second.
+On a real Postgres 17 server (the CI job, on a GitHub Actions runner), the 20% test delivered **2,000 of 2,000** with no duplicates, at **426 events per second** ingest and 1.7 s / 3.3 s p50 / p95.
+
+In the 50% run, the 9 undelivered events each received all 8 attempts and got a `503` every time, which is what happens when a coin lands tails 8 times in a row (expected about 4 in 1,000). They sit in the dashboard as failed, ready to replay. Ingest ran at about 240 events per second on the embedded database.
 
 Reproduce it:
 
