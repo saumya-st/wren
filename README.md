@@ -8,6 +8,8 @@ Wren is a webhook delivery service. Your app sends it an event once; Wren delive
 
 It is the piece that payment providers, Git hosts and SaaS products build so their customers reliably receive "payment succeeded" or "order shipped" notifications, even when a customer's server is down.
 
+**Live demo:** _link coming soon_. Click "Explore a live demo" for a private sandbox with a day of traffic, a flaky endpoint, one that is down and one that returned `410 Gone`. No sign-up needed.
+
 ## Measured, not promised
 
 A chaos test sends events through the real API to a receiver that fails requests at random, then checks what arrived. On a laptop, with the embedded database and the retry schedule shrunk a thousandfold so a day of retries takes under two minutes:
@@ -37,7 +39,8 @@ CI runs the same load test against a real Postgres server on every push.
 - **Signed requests.** HMAC-SHA256 in the [Standard Webhooks](https://www.standardwebhooks.com/) format, with timestamps that stop replays. Receivers verify with one call to [`wren-verify`](verify/).
 - **Retries that respect the receiver.** 8 attempts over about 28 hours (immediately, 5 s, 5 min, 30 min, 2 h, 5 h, 10 h, 10 h) with jitter, a 10-second timeout per request, and `410 Gone` disabling an endpoint at once.
 - **A delivery log.** Every attempt's status code, duration and response body, plus one-click replay.
-- **A dashboard.** Success rate, p50/p95 latency, attempts per hour, endpoints with secret rotation, and API keys that are shown once and stored hashed.
+- **A dashboard.** Success rate, p50/p95 latency, attempts per hour, events filtered by delivery status, endpoints with secret rotation, and API keys that are shown once and stored hashed.
+- **Safe to run in public.** Endpoint URLs are checked again after DNS resolution, at connection time, so no name can point the worker at localhost, a private network or cloud metadata. Sign-ups and logins are rate limited, and old events are deleted after 30 days.
 
 ## How it works
 
@@ -92,6 +95,15 @@ app.post('/webhooks', express.raw({ type: 'application/json' }), (req, res) => {
 
 ### Production
 
+The [Dockerfile](Dockerfile) builds one image with the API, the worker and the dashboard. Give it a Postgres database (any host works, such as Neon or Supabase) and deploy it anywhere that runs containers:
+
+```bash
+docker build -t wren .
+docker run -p 3000:3000 -e DATABASE_URL=postgres://... -e DEMO=on wren
+```
+
+Or without Docker:
+
 ```bash
 npm run build                                          # builds the dashboard into web/dist
 DATABASE_URL=postgres://... NODE_ENV=production npm start
@@ -99,7 +111,18 @@ DATABASE_URL=postgres://... WORKER=off npm start       # or: API only...
 DATABASE_URL=postgres://... npm run worker -w server   # ...plus as many workers as you need
 ```
 
-In production the server serves the dashboard too, sends cookies only over HTTPS, and refuses endpoint URLs that point at localhost or private networks.
+Migrations run on start. `GET /api/health` checks the database for load balancers. In production the server serves the dashboard too, sends cookies only over HTTPS, sets security headers, and refuses endpoints on localhost or private networks.
+
+| Variable | Default | |
+|---|---|---|
+| `DATABASE_URL` | embedded database in `.data/` | Postgres connection string |
+| `PORT` | `3000` | |
+| `DEMO` | on in development | `on` shows "Explore a live demo"; demo accounts are deleted after 24 hours |
+| `PUBLIC_URL` | taken from the request | public address, used for the demo's test receivers |
+| `WORKER` | on | `off` to run workers as separate processes |
+| `EVENT_RETENTION_DAYS` | `30` | events older than this are deleted |
+
+[.env.example](.env.example) lists every setting.
 
 ## API
 
@@ -111,9 +134,10 @@ In production the server serves the dashboard too, sends cookies only over HTTPS
 | `GET POST PATCH DELETE` | `/api/apps/:app/endpoints[/:id]` | session | manage endpoints |
 | `POST` | `/api/apps/:app/endpoints/:id/rotate-secret` | session | new signing secret |
 | `GET POST DELETE` | `/api/apps/:app/keys[/:id]` | session | API keys |
-| `GET` | `/api/apps/:app/events[/:id]` | session | event log and attempt detail |
+| `GET` | `/api/apps/:app/events[/:id]` | session | event log (`?status=failed`, `?before=` to page) and attempt detail |
 | `POST` | `/api/apps/:app/deliveries/:id/replay` | session | deliver an event again |
 | `GET` | `/api/apps/:app/stats` | session | last 24 hours |
+| `GET` | `/api/health` | none | database reachable |
 
 ## Project layout
 
@@ -131,14 +155,13 @@ docs/     architecture and design decisions
 npm test
 ```
 
-31 tests run against a real (embedded) Postgres and real HTTP receivers: delivery and signing, retries and backoff, giving up after 8 attempts, `410 Gone`, timeouts, refused connections, two workers never claiming the same row, recovery after a worker dies mid-delivery, replay, idempotency, partial endpoint updates, access control between users, CSRF protection, endpoint URL checks, and the verify library accepting exactly what the worker sends.
+37 tests run against a real (embedded) Postgres and real HTTP receivers: delivery and signing, retries and backoff, giving up after 8 attempts, `410 Gone`, timeouts, refused connections, two workers never claiming the same row, recovery after a worker dies mid-delivery, replay, idempotency, partial endpoint updates, access control between users, CSRF protection, endpoint URL checks before and after DNS, retention, the demo sandbox, and the verify library accepting exactly what the worker sends.
 
 ## Roadmap
 
 - Postgres `LISTEN/NOTIFY` so standalone workers wake instantly too.
 - Per-endpoint circuit breaker and rate limits.
-- Check the resolved IP address of endpoints at connection time.
-- Event retention and archiving.
+- Archive events to object storage before retention deletes them.
 
 ## License
 
