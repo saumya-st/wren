@@ -8,7 +8,10 @@ if (!process.env.DATABASE_URL) {
 }
 
 const database = await openDatabase({ url: process.env.DATABASE_URL })
-const worker = startWorker(database.db, { retryScale: Number(process.env.RETRY_SCALE ?? 1) })
+const worker = startWorker(database.db, {
+  retryScale: Number(process.env.RETRY_SCALE ?? 1),
+  blockPrivateAddresses: process.env.ALLOW_PRIVATE_ENDPOINTS !== 'true' && process.env.NODE_ENV === 'production',
+})
 console.log('Wren worker started')
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

@@ -4,6 +4,7 @@ import { attempts, deliveries, endpoints, events, type Delivery, type Endpoint, 
 import { newId } from './ids.ts'
 import { MAX_ATTEMPTS, nextAttemptDelay } from './retry.ts'
 import { signatureHeaders } from './signing.ts'
+import { publicFetch } from './urls.ts'
 
 export interface WorkerOptions {
   /** Deliveries claimed per poll. */
@@ -18,6 +19,8 @@ export interface WorkerOptions {
   retryScale?: number
   /** Pause between polls when there is nothing to do. */
   idleMs?: number
+  /** Refuse to connect to private and local addresses, checked after DNS resolution. */
+  blockPrivateAddresses?: boolean
   fetch?: typeof fetch
   random?: () => number
 }
@@ -78,7 +81,7 @@ async function loadTargets(db: Db, batch: Delivery[]): Promise<Map<string, Targe
 /** Make one HTTP attempt for a claimed delivery and record what happened. */
 export async function deliver(db: Db, delivery: Delivery, options: WorkerOptions = {}, preloaded?: Target): Promise<Outcome> {
   const opts = { ...DEFAULTS, ...options }
-  const doFetch = options.fetch ?? fetch
+  const doFetch = options.fetch ?? (options.blockPrivateAddresses ? publicFetch : fetch)
   const row = preloaded ?? (await loadTargets(db, [delivery])).get(delivery.id)
 
   const finish = async (status: 'succeeded' | 'failed', lastError: string | null, attemptCount: number) => {
