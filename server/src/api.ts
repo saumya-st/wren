@@ -1,11 +1,14 @@
+import { getConnInfo } from '@hono/node-server/conninfo'
 import { and, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
 import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { HTTPException } from 'hono/http-exception'
+import { secureHeaders } from 'hono/secure-headers'
 import { z } from 'zod'
 import { appForApiKey, createApiKey, createSession, deleteSession, forgetApiKeys, hashPassword, userForSession, verifyPassword } from './auth.ts'
 import type { Db } from './db/index.ts'
 import { apiKeys, apps, attempts, deliveries, endpoints, events, users } from './db/schema.ts'
+import { createDemoAccount, SANDBOX, sendDemoTraffic } from './demo.ts'
 import { newId } from './ids.ts'
 import { ingestEvent, replayDelivery } from './ingest.ts'
 import { newSigningSecret } from './signing.ts'
@@ -18,9 +21,13 @@ export interface ApiOptions {
   secureCookies?: boolean
   /** Called after new deliveries are queued, so an in-process worker can start at once. */
   onQueued?: () => void
+  /** Offer one-click demo accounts and host the sandbox receivers they send to. */
+  demo?: boolean
+  /** The public origin, e.g. https://wren.example.com; otherwise taken from the request. */
+  publicUrl?: string
 }
 
-type Env = { Variables: { userId: string; appId: string } }
+type Env = { Variables: { userId: string; demo: boolean; appId: string } }
 
 const COOKIE = 'wren_session'
 
@@ -58,6 +65,7 @@ function limiter(max: number, windowMs: number) {
   const hits = new Map<string, { count: number; until: number }>()
   return (key: string) => {
     const now = Date.now()
+    if (hits.size > 10_000) for (const [k, v] of hits) if (v.until < now) hits.delete(k)
     const entry = hits.get(key)
     if (!entry || entry.until < now) {
       hits.set(key, { count: 1, until: now + windowMs })
@@ -68,9 +76,27 @@ function limiter(max: number, windowMs: number) {
   }
 }
 
+/**
+ * The caller's address. Behind a proxy it is the last X-Forwarded-For entry,
+ * the one the proxy added; earlier entries come from the client and can be forged.
+ */
+function clientIp(c: Context): string {
+  const forwarded = c.req.header('x-forwarded-for')
+  if (forwarded) return forwarded.split(',').at(-1)!.trim()
+  try {
+    return getConnInfo(c).remote.address ?? 'unknown'
+  } catch {
+    return 'unknown' // not running under the Node server, e.g. in tests
+  }
+}
+
 export function createApi(db: Db, options: ApiOptions = {}) {
   const api = new Hono<Env>()
   const loginLimit = limiter(10, 60_000)
+  const signupLimit = limiter(5, 60 * 60_000)
+  const demoLimit = limiter(20, 60 * 60_000)
+
+  api.use('*', secureHeaders())
 
   api.onError((err, c) => {
     if (err instanceof HTTPException) return c.json({ error: err.message }, err.status)
@@ -85,7 +111,15 @@ export function createApi(db: Db, options: ApiOptions = {}) {
 
   // ---------- Dashboard accounts ----------
 
+  api.get('/api/health', async (c) => {
+    await db.execute(sql`SELECT 1`)
+    return c.json({ ok: true })
+  })
+
+  api.get('/api/config', (c) => c.json({ demo: options.demo ?? false }))
+
   api.post('/api/auth/signup', async (c) => {
+    if (!signupLimit(clientIp(c))) throw new HTTPException(429, { message: 'Too many new accounts from here. Try again later.' })
     const { email, password } = await body(c, credentials)
     const normalized = email.toLowerCase()
     const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.email, normalized))
@@ -93,17 +127,16 @@ export function createApi(db: Db, options: ApiOptions = {}) {
     const id = newId('usr')
     await db.insert(users).values({ id, email: normalized, passwordHash: await hashPassword(password) })
     await startSession(c, id)
-    return c.json({ id, email: normalized }, 201)
+    return c.json({ id, email: normalized, demo: false }, 201)
   })
 
   api.post('/api/auth/login', async (c) => {
-    const ip = c.req.header('x-forwarded-for')?.split(',')[0].trim() ?? 'local'
-    if (!loginLimit(ip)) throw new HTTPException(429, { message: 'Too many attempts. Wait a minute and try again.' })
+    if (!loginLimit(clientIp(c))) throw new HTTPException(429, { message: 'Too many attempts. Wait a minute and try again.' })
     const { email, password } = await body(c, credentials)
     const [user] = await db.select().from(users).where(eq(users.email, email.toLowerCase()))
     if (!user || !(await verifyPassword(password, user.passwordHash))) throw new HTTPException(401, { message: 'Wrong email or password' })
     await startSession(c, user.id)
-    return c.json({ id: user.id, email: user.email })
+    return c.json({ id: user.id, email: user.email, demo: user.demo })
   })
 
   api.post('/api/auth/logout', async (c) => {
@@ -119,12 +152,38 @@ export function createApi(db: Db, options: ApiOptions = {}) {
     return c.json(user)
   })
 
+  // ---------- Demo sandbox ----------
+
+  if (options.demo) {
+    api.post('/api/demo', async (c) => {
+      if (!demoLimit(clientIp(c))) throw new HTTPException(429, { message: 'Too many demos from here. Try again in an hour.' })
+      const proto = c.req.header('x-forwarded-proto')?.split(',')[0].trim()
+      const url = new URL(c.req.url)
+      const origin = options.publicUrl ?? `${proto ?? url.protocol.slice(0, -1)}://${c.req.header('host') ?? url.host}`
+      const { userId, appId } = await createDemoAccount(db, origin.replace(/\/$/, ''))
+      options.onQueued?.()
+      await startSession(c, userId)
+      return c.json({ appId }, 201)
+    })
+
+    api.post('/api/sandbox/:name', async (c) => {
+      const receiver = SANDBOX[c.req.param('name')]
+      if (!receiver) return c.json({ error: 'No such sandbox receiver' }, 404)
+      await c.req.text()
+      const [lo, hi] = receiver.latency
+      await new Promise((r) => setTimeout(r, lo + Math.random() * (hi - lo)))
+      const status = receiver.status()
+      return c.body(receiver.body(status), status as 200, { 'content-type': 'text/plain' })
+    })
+  }
+
   // ---------- Dashboard: apps and everything in them ----------
 
   api.use('/api/apps/*', async (c, next) => {
     const user = await userForSession(db, getCookie(c, COOKIE))
     if (!user) throw new HTTPException(401, { message: 'Not signed in' })
     c.set('userId', user.id)
+    c.set('demo', user.demo)
     // Mutations must be JSON: browsers cannot send that cross-site without a CORS preflight, which closes CSRF.
     if (c.req.method !== 'GET' && c.req.method !== 'DELETE' && !(c.req.header('content-type') ?? '').includes('application/json')) {
       throw new HTTPException(415, { message: 'Send JSON with Content-Type: application/json' })
@@ -229,6 +288,13 @@ export function createApi(db: Db, options: ApiOptions = {}) {
   })
 
   // Events and deliveries
+  api.post('/api/apps/:appId/demo-traffic', async (c) => {
+    if (!c.get('demo')) throw new HTTPException(403, { message: 'Only demo accounts can generate traffic' })
+    const deliveries = await sendDemoTraffic(db, c.get('appId'), 10)
+    options.onQueued?.()
+    return c.json({ events: 10, deliveries }, 202)
+  })
+
   api.post('/api/apps/:appId/test-event', async (c) => {
     const result = await ingestEvent(db, c.get('appId'), { type: 'wren.test', payload: { message: 'Hello from Wren', sentAt: new Date().toISOString() } })
     options.onQueued?.()
@@ -238,10 +304,19 @@ export function createApi(db: Db, options: ApiOptions = {}) {
   api.get('/api/apps/:appId/events', async (c) => {
     const limit = Math.min(Number(c.req.query('limit') ?? 50) || 50, 200)
     const before = c.req.query('before')
+    // ?status=failed lists only events with at least one delivery in that state.
+    const status = z.enum(['pending', 'delivering', 'succeeded', 'failed']).optional().safeParse(c.req.query('status') || undefined)
+    if (!status.success) throw new HTTPException(400, { message: 'status: use pending, delivering, succeeded or failed' })
     const page = await db
       .select()
       .from(events)
-      .where(and(eq(events.appId, c.get('appId')), before ? lt(events.id, before) : undefined))
+      .where(
+        and(
+          eq(events.appId, c.get('appId')),
+          before ? lt(events.id, before) : undefined,
+          status.data ? sql`EXISTS (SELECT 1 FROM deliveries d WHERE d.event_id = ${events.id} AND d.status = ${status.data})` : undefined,
+        ),
+      )
       .orderBy(desc(events.id))
       .limit(limit)
     const ids = page.map((e) => e.id)

@@ -36,7 +36,7 @@ export async function createSession(db: Db, userId: string): Promise<{ token: st
 export async function userForSession(db: Db, token: string | undefined) {
   if (!token) return null
   const [row] = await db
-    .select({ id: users.id, email: users.email })
+    .select({ id: users.id, email: users.email, demo: users.demo })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.id, sha256(token)), gt(sessions.expiresAt, new Date())))
