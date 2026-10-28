@@ -3,6 +3,12 @@
 export interface User {
   id: string
   email: string
+  /** A throwaway account from "Explore a live demo". */
+  demo: boolean
+}
+
+export interface Config {
+  demo: boolean
 }
 
 export interface App {

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { request, type App } from '../api.ts'
 import { Button, Card, Code, Copy, Empty, ErrorText, Input, timeAgo } from '../components/ui.tsx'
 import { Link } from '../router.tsx'
@@ -7,6 +7,9 @@ import { Link } from '../router.tsx'
 export function AppsPage() {
   const queryClient = useQueryClient()
   const apps = useQuery({ queryKey: ['apps'], queryFn: () => request<App[]>('/api/apps') })
+  useEffect(() => {
+    document.title = 'Apps · Wren'
+  }, [])
   const [name, setName] = useState('')
   const [created, setCreated] = useState<{ app: App; apiKey: { key: string } } | null>(null)
   const create = useMutation({
