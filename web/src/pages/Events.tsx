@@ -1,28 +1,82 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { request, type DeliveryStatus, type EventDetail, type EventSummary } from '../api.ts'
 import { Button, Card, Code, Empty, ErrorText, HttpBadge, StatusBadge, timeAgo } from '../components/ui.tsx'
 import { Link } from '../router.tsx'
 
 const ORDER: DeliveryStatus[] = ['failed', 'pending', 'delivering', 'succeeded']
+const PAGE = 50
+
+const FILTERS = [
+  ['', 'All'],
+  ['failed', 'Failed'],
+  ['pending', 'Retrying'],
+  ['succeeded', 'Succeeded'],
+] as const
+type Filter = (typeof FILTERS)[number][0]
+
+/** The status filter lives in the URL (?status=failed), so it survives opening an event and coming back. */
+function useFilter(): [Filter, (f: Filter) => void] {
+  const initial = new URLSearchParams(window.location.search).get('status') ?? ''
+  const [filter, setFilter] = useState<Filter>(FILTERS.some(([f]) => f === initial) ? (initial as Filter) : '')
+  return [
+    filter,
+    (f) => {
+      window.history.replaceState(null, '', f ? `?status=${f}` : window.location.pathname)
+      setFilter(f)
+    },
+  ]
+}
 
 export function EventList({ appId }: { appId: string }) {
-  const events = useQuery({ queryKey: ['events', appId], queryFn: () => request<EventSummary[]>(`/api/apps/${appId}/events`), refetchInterval: 3000 })
+  const [filter, setFilter] = useFilter()
+  const events = useInfiniteQuery({
+    queryKey: ['events', appId, filter],
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({ limit: String(PAGE) })
+      if (pageParam) params.set('before', pageParam)
+      if (filter) params.set('status', filter)
+      return request<EventSummary[]>(`/api/apps/${appId}/events?${params}`)
+    },
+    initialPageParam: '',
+    getNextPageParam: (last) => (last.length === PAGE ? last[last.length - 1].id : undefined),
+    refetchInterval: 3000,
+  })
+  const rows = events.data?.pages.flat()
+
   return (
-    <Card title="Events" actions={<span className="text-xs text-zinc-500">Updates every few seconds</span>}>
+    <Card
+      title="Events"
+      actions={
+        <div className="flex gap-1" role="group" aria-label="Filter by delivery status">
+          {FILTERS.map(([value, label]) => (
+            <button
+              key={value}
+              onClick={() => setFilter(value)}
+              aria-pressed={filter === value}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium ${filter === value ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      }
+    >
       {events.isLoading ? (
         <Empty>Loading…</Empty>
-      ) : events.data?.length ? (
+      ) : rows?.length ? (
+        <>
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-zinc-500">
             <tr>
               <th className="pb-2 font-medium">Type</th>
               <th className="pb-2 font-medium">Deliveries</th>
-              <th className="pb-2 font-medium">Id</th>
+              <th className="hidden pb-2 font-medium md:table-cell">Id</th>
               <th className="pb-2 text-right font-medium">Sent</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-            {events.data.map((e) => (
+            {rows.map((e) => (
               <tr key={e.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
                 <td className="py-2.5">
                   <Link to={`/apps/${appId}/events/${e.id}`} className="font-mono font-medium hover:text-teal-700 dark:hover:text-teal-400">
@@ -37,15 +91,28 @@ export function EventList({ appId }: { appId: string }) {
                     {Object.keys(e.deliveries).length === 0 && <span className="text-xs text-zinc-500">no endpoints</span>}
                   </div>
                 </td>
-                <td className="py-2.5 font-mono text-xs text-zinc-500">{e.id}</td>
-                <td className="py-2.5 text-right text-xs text-zinc-500">{timeAgo(e.createdAt)}</td>
+                <td className="hidden py-2.5 font-mono text-xs text-zinc-500 md:table-cell">{e.id}</td>
+                <td className="py-2.5 text-right text-xs whitespace-nowrap text-zinc-500" title={new Date(e.createdAt).toLocaleString()}>
+                  {timeAgo(e.createdAt)}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
+        {events.hasNextPage && (
+          <div className="mt-4 text-center">
+            <Button variant="secondary" onClick={() => events.fetchNextPage()} disabled={events.isFetchingNextPage}>
+              {events.isFetchingNextPage ? 'Loading…' : 'Load older events'}
+            </Button>
+          </div>
+        )}
+        </>
+      ) : filter ? (
+        <Empty>No events with a {FILTERS.find(([f]) => f === filter)![1].toLowerCase()} delivery.</Empty>
       ) : (
         <Empty>No events yet. Send one with your API key, or use “Send test event” on the overview.</Empty>
       )}
+      <ErrorText error={events.error} />
     </Card>
   )
 }

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { request, type Stats } from '../api.ts'
-import { Button, Card, ErrorText } from '../components/ui.tsx'
+import { request, type Endpoint, type Stats } from '../api.ts'
+import { Button, Card, Code, ErrorText } from '../components/ui.tsx'
+import { Link } from '../router.tsx'
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -44,9 +45,40 @@ function HourlyChart({ hourly }: { hourly: Stats['hourly'] }) {
   )
 }
 
+/** First steps for an app with no endpoints yet. */
+function GettingStarted({ appId }: { appId: string }) {
+  return (
+    <Card title="Get started" className="border-teal-300 dark:border-teal-800">
+      <ol className="list-decimal space-y-3 pl-5 text-sm marker:text-zinc-400">
+        <li>
+          <Link to={`/apps/${appId}/endpoints`} className="font-medium text-teal-700 hover:underline dark:text-teal-400">
+            Add an endpoint
+          </Link>
+          : the URL that should receive your events. A free inbox from a site like webhook.site works for trying it out.
+        </li>
+        <li>Send a test event below and watch it arrive.</li>
+        <li>
+          Send events from your own code with an{' '}
+          <Link to={`/apps/${appId}/keys`} className="font-medium text-teal-700 hover:underline dark:text-teal-400">
+            API key
+          </Link>
+          :
+          <div className="mt-2">
+            <Code>{`curl -X POST ${window.location.origin}/api/v1/events \\
+  -H "Authorization: Bearer wk_live_..." \\
+  -H "Content-Type: application/json" \\
+  -d '{"type": "payment.succeeded", "payload": {"orderId": 1042}}'`}</Code>
+          </div>
+        </li>
+      </ol>
+    </Card>
+  )
+}
+
 export function Overview({ appId }: { appId: string }) {
   const queryClient = useQueryClient()
   const stats = useQuery({ queryKey: ['stats', appId], queryFn: () => request<Stats>(`/api/apps/${appId}/stats`), refetchInterval: 5000 })
+  const endpoints = useQuery({ queryKey: ['endpoints', appId], queryFn: () => request<Endpoint[]>(`/api/apps/${appId}/endpoints`) })
   const test = useMutation({
     mutationFn: () => request<{ deliveries: number }>(`/api/apps/${appId}/test-event`, { body: {} }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['events', appId] }),
@@ -57,6 +89,7 @@ export function Overview({ appId }: { appId: string }) {
 
   return (
     <div className="space-y-6">
+      {endpoints.data?.length === 0 && <GettingStarted appId={appId} />}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Events, 24h" value={String(s?.events ?? '—')} />
         <Stat label="Success rate" value={rate} hint={s ? `${s.attempts} attempts` : undefined} />
@@ -71,7 +104,17 @@ export function Overview({ appId }: { appId: string }) {
         <Button onClick={() => test.mutate()} disabled={test.isPending}>
           Send test event
         </Button>
-        {test.data && <p className="mt-2 text-sm text-zinc-500">Queued for {test.data.deliveries} endpoint{test.data.deliveries === 1 ? '' : 's'}.</p>}
+        {test.data &&
+          (test.data.deliveries ? (
+            <p className="mt-2 text-sm text-zinc-500">
+              Queued for {test.data.deliveries} endpoint{test.data.deliveries === 1 ? '' : 's'}.{' '}
+              <Link to={`/apps/${appId}/events`} className="font-medium text-teal-700 hover:underline dark:text-teal-400">
+                See it in Events →
+              </Link>
+            </p>
+          ) : (
+            <p className="mt-2 text-sm text-amber-700 dark:text-amber-400">Sent, but no enabled endpoint receives it. Add one on the Endpoints tab.</p>
+          ))}
         <ErrorText error={test.error} />
       </Card>
     </div>
