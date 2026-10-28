@@ -41,6 +41,20 @@ jobs:
       - name: Start Wren with fast retries
         run: RETRY_SCALE=0.001 npm start &
       - name: Wait for the server
-        run: for i in $(seq 30); do curl -s localhost:3000/api/auth/me && exit 0; sleep 1; done; exit 1
+        run: for i in $(seq 30); do curl -sf localhost:3000/api/health && exit 0; sleep 1; done; exit 1
       - name: Load test, 20% of requests failing
         run: node scripts/load-test.mjs --events 2000 --fail 0.2
+
+  docker:
+    # Build the production image, start it with the embedded database and open a demo sandbox.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t wren .
+      - run: docker run -d --name wren -p 3000:3000 -e DEMO=on wren
+      - name: Wait for the server
+        run: for i in $(seq 30); do curl -sf localhost:3000/api/health && exit 0; sleep 1; done; docker logs wren; exit 1
+      - name: Dashboard and demo work
+        run: |
+          curl -sf localhost:3000/ | grep -q '<div id="root">'
+          curl -sf -X POST -H 'content-type: application/json' -d '{}' localhost:3000/api/demo | grep -q appId
