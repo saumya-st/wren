@@ -31,7 +31,8 @@ app.route(
     secureCookies: production,
     onQueued: () => worker?.wake(),
     demo: process.env.DEMO === 'on' || (!production && process.env.DEMO !== 'off'),
-    publicUrl: process.env.PUBLIC_URL,
+    // Render sets RENDER_EXTERNAL_URL on every web service, so PUBLIC_URL is optional there.
+    publicUrl: process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL,
   }),
 )
 

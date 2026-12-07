@@ -155,11 +155,16 @@ export function createApi(db: Db, options: ApiOptions = {}) {
   // ---------- Demo sandbox ----------
 
   if (options.demo) {
+    let warnedPrivateDemo = false
     api.post('/api/demo', async (c) => {
       if (!demoLimit(clientIp(c))) throw new HTTPException(429, { message: 'Too many demos from here. Try again in an hour.' })
       const proto = c.req.header('x-forwarded-proto')?.split(',')[0].trim()
       const url = new URL(c.req.url)
       const origin = options.publicUrl ?? `${proto ?? url.protocol.slice(0, -1)}://${c.req.header('host') ?? url.host}`
+      if (!options.allowPrivateEndpoints && checkEndpointUrl(origin, false) && !warnedPrivateDemo) {
+        warnedPrivateDemo = true
+        console.warn(`Demo receivers are at ${origin}, a private address, so deliveries to them will be refused. Set PUBLIC_URL to the public address, or ALLOW_PRIVATE_ENDPOINTS=true for a local run.`)
+      }
       const { userId, appId } = await createDemoAccount(db, origin.replace(/\/$/, ''))
       options.onQueued?.()
       await startSession(c, userId)
