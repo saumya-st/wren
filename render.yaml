@@ -1,0 +1,24 @@
+# Render Blueprint: one free Docker web service running the API, the delivery
+# worker and the dashboard. The database is a free Neon Postgres project.
+# Step by step: docs/deploy.md
+services:
+  - type: web
+    name: wren
+    runtime: docker
+    plan: free
+    # Pick the region closest to your Neon database (Neon's AWS Singapore pairs with this one).
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Returns 200 only when the database answers; Render waits for it before switching traffic.
+    healthCheckPath: /api/health
+    envVars:
+      # Neon connection string. Render asks for it when the Blueprint is created.
+      - key: DATABASE_URL
+        sync: false
+      # Offer "Explore a live demo" on the sign-in page.
+      - key: DEMO
+        value: "on"
+      # NODE_ENV=production is already set in the image. PORT is set by Render.
+      # PUBLIC_URL is optional: the server falls back to RENDER_EXTERNAL_URL,
+      # which Render sets to https://<service>.onrender.com. Set it for a custom domain.
