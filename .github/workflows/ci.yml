@@ -46,15 +46,18 @@ jobs:
         run: node scripts/load-test.mjs --events 2000 --fail 0.2
 
   docker:
-    # Build the production image, start it with the embedded database and open a demo sandbox.
+    # Build the production image, start it with the embedded database, open a demo sandbox
+    # and wait for a live delivery. The demo's receivers are on localhost here, so private
+    # endpoints are allowed; a real deployment reaches them through its public address.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - run: docker build -t wren .
-      - run: docker run -d --name wren -p 3000:3000 -e DEMO=on wren
+      - run: docker run -d --name wren -p 3000:3000 -e DEMO=on -e ALLOW_PRIVATE_ENDPOINTS=true wren
       - name: Wait for the server
         run: for i in $(seq 30); do curl -sf localhost:3000/api/health && exit 0; sleep 1; done; docker logs wren; exit 1
-      - name: Dashboard and demo work
-        run: |
-          curl -sf localhost:3000/ | grep -q '<div id="root">'
-          curl -sf -X POST -H 'content-type: application/json' -d '{}' localhost:3000/api/demo | grep -q appId
+      - name: Smoke test (dashboard, demo sandbox, a live delivery)
+        run: node scripts/smoke.mjs http://localhost:3000 || (docker logs wren; exit 1)
