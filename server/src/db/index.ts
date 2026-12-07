@@ -23,6 +23,9 @@ export async function openDatabase(options: { url?: string; dataDir?: string } =
   let database: Database
   if (options.url) {
     const pool = new pg.Pool({ connectionString: options.url, max: 10 })
+    // Hosted Postgres (Neon, for one) closes idle connections when it scales to zero.
+    // The pool replaces them on the next query; without a listener the error would crash the process.
+    pool.on('error', (err) => console.warn(`Postgres dropped an idle connection: ${err.message}`))
     // Both drivers expose the same query builder; the cast lets the rest of the code use one type.
     database = { db: drizzlePg(pool, { schema }) as unknown as Db, close: () => pool.end() }
   } else {
