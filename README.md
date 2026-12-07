@@ -8,7 +8,10 @@ Wren is a webhook delivery service. Your app sends it an event once; Wren delive
 
 It is the piece that payment providers, Git hosts and SaaS products build so their customers reliably receive "payment succeeded" or "order shipped" notifications, even when a customer's server is down.
 
+<!-- TODO(deploy): replace "link coming soon" with the Render URL once it is live. Steps: docs/deploy.md -->
 **Live demo:** _link coming soon_. Click "Explore a live demo" for a private sandbox with a day of traffic, a flaky endpoint, one that is down and one that returned `410 Gone`. No sign-up needed.
+
+![The overview of a demo sandbox: events, success rate, latency and attempts per hour](docs/screenshots/overview.png)
 
 ## Measured, not promised
 
@@ -58,6 +61,17 @@ CI runs the same load test against a real Postgres server on every push.
 - **Leases, not long locks.** A claimed delivery is leased, not locked for the length of an HTTP call; if a worker dies, the lease runs out and another worker picks it up.
 - **At-least-once.** A delivery is done only after a 2xx. Receivers deduplicate on the `webhook-id` header, which stays the same across retries.
 
+<table>
+<tr>
+<td><img src="docs/screenshots/events.png" alt="The event log, with each event's deliveries marked succeeded, retrying or failed"></td>
+<td><img src="docs/screenshots/event-detail.png" alt="One event: its payload, and every attempt per endpoint with status code, duration and response"></td>
+</tr>
+<tr>
+<td align="center">The event log, filtered by delivery status</td>
+<td align="center">Every attempt, with the receiver's answer</td>
+</tr>
+</table>
+
 [docs/architecture.md](docs/architecture.md) has the data model and states; [docs/decisions.md](docs/decisions.md) explains ten design choices, including why Postgres instead of Redis and what the load test made faster.
 
 ## Run it
@@ -95,6 +109,8 @@ app.post('/webhooks', express.raw({ type: 'application/json' }), (req, res) => {
 
 ### Production
 
+**Free hosting:** [docs/deploy.md](docs/deploy.md) deploys Wren to Render with a Neon database using the [render.yaml](render.yaml) Blueprint. You create the two accounts and paste one connection string; `npm run smoke -- https://your-url` then checks the deployment end to end.
+
 The [Dockerfile](Dockerfile) builds one image with the API, the worker and the dashboard. Give it a Postgres database (any host works, such as Neon or Supabase) and deploy it anywhere that runs containers:
 
 ```bash
@@ -118,7 +134,7 @@ Migrations run on start. `GET /api/health` checks the database for load balancer
 | `DATABASE_URL` | embedded database in `.data/` | Postgres connection string |
 | `PORT` | `3000` | |
 | `DEMO` | on in development | `on` shows "Explore a live demo"; demo accounts are deleted after 24 hours |
-| `PUBLIC_URL` | taken from the request | public address, used for the demo's test receivers |
+| `PUBLIC_URL` | `RENDER_EXTERNAL_URL` on Render, else taken from the request | public address, used for the demo's test receivers |
 | `WORKER` | on | `off` to run workers as separate processes |
 | `EVENT_RETENTION_DAYS` | `30` | events older than this are deleted |
 
@@ -145,8 +161,8 @@ Migrations run on start. `GET /api/health` checks the database for load balancer
 server/   Hono API, delivery worker, SQL migrations, Drizzle schema
 web/      React dashboard (Vite, TanStack Query, Tailwind)
 verify/   zero-dependency signature check for receivers
-scripts/  demo traffic and the chaos load test
-docs/     architecture and design decisions
+scripts/  demo traffic, the chaos load test and a deployment smoke test
+docs/     architecture, design decisions and deployment
 ```
 
 ## Tests
@@ -156,6 +172,8 @@ npm test
 ```
 
 37 tests run against a real (embedded) Postgres and real HTTP receivers: delivery and signing, retries and backoff, giving up after 8 attempts, `410 Gone`, timeouts, refused connections, two workers never claiming the same row, recovery after a worker dies mid-delivery, replay, idempotency, partial endpoint updates, access control between users, CSRF protection, endpoint URL checks before and after DNS, retention, the demo sandbox, and the verify library accepting exactly what the worker sends.
+
+CI also runs the load test against a real Postgres server, and builds the Docker image, starts it and waits for a demo event to be delivered (`npm run smoke`).
 
 ## Roadmap
 
